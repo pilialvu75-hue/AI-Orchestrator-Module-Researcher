@@ -9,6 +9,9 @@ import time
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+from researcher.security_gate import SourceArtifact, SecurityVerdict, scan_source_artifacts
+
 START = time.monotonic()
 ROOT = Path(sys.argv[1]) / "incoming" / "dart-lang-core"
 TOKEN = os.environ.get("GITHUB_TOKEN", "")
@@ -62,13 +65,21 @@ for name in packages:
     except (ValueError, UnicodeError) as exc:
         print(name, "SKIP", str(exc), flush=True)
         continue
+    # Restore the existing static security gate on the exact acquired bytes.
+    report = scan_source_artifacts(SourceArtifact(path=rel, content=data.decode("utf-8"))
+        for rel, data in payload.items() if rel.startswith("lib/") or rel == "pubspec.yaml")
+    if report.verdict != SecurityVerdict.CLEAR:
+        print(name, "QUARANTINE", report.verdict.value,
+              sorted({f.rule_id for f in report.findings}), flush=True)
+        continue
     target = ROOT / name
     for rel,data in payload.items():
         path = target / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
     receipt = {"source": "https://github.com/dart-lang/core", "commit": commit,
-        "package": name, "status": "SOURCE_REFERENCE_ONLY", "security": "baseline static screening only; not malware clearance",
+        "package": name, "status": "SOURCE_REFERENCE_ONLY", "security": "existing static security gate CLEAR; not antivirus or certification",
+        "static_security": {"verdict": report.verdict.value, "scanned_files": report.scanned_files, "executed_untrusted_code": False},
         "license": "BSD-style; see original LICENSE", "files": {p:hashlib.sha256(d).hexdigest() for p,d in payload.items()}}
     (target/"receipt.json").write_text(json.dumps(receipt, indent=2)+"\n")
     added += 1
