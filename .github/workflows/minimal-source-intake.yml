@@ -22,6 +22,11 @@ jobs:
           repository: pilialvu75-hue/AI-Orchestrator-Module-Library
           path: library
           persist-credentials: false
+      - name: Test existing static security gate
+        working-directory: researcher
+        env:
+          PYTHONPATH: src
+        run: python3 -m unittest discover -s tests -p test_security_gate.py -v
       - name: Acquire source without executing it
         env:
           GITHUB_TOKEN: ${{ github.token }}
