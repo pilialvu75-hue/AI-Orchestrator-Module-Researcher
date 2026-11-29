@@ -48,9 +48,9 @@ jobs:
             echo "No new source"
             exit 0
           fi
-          git add -- incoming/dart-lang-core
-          git diff --cached --name-only | grep -q '^incoming/github/'
-          if git diff --cached --name-only | grep -v '^incoming/dart-lang-core/'; then exit 1; fi
+          git add -- incoming/github
+          [[ -n "$(git diff --cached --name-only)" ]]
+          if git diff --cached --name-only | grep -v '^incoming/github/'; then exit 1; fi
           git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "researcher: acquire reference-only upstream source"
           gh auth setup-git
           git push origin HEAD:main
