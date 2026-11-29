@@ -104,7 +104,7 @@ def acquire(api, candidate, root):
         path = item["path"]
         p = Path(path)
         # Import only source/reference files, never executables, symlinks or workflows.
-        if not safe_path(path) or any(x.lower() in {"test", "tests", "examples", "example", "docs", "vendor", "node_modules"} for x in p.parts[:-1]):
+        if path == "receipt.json" or not safe_path(path) or any(x.lower() in {"test", "tests", "examples", "example", "docs", "vendor", "node_modules"} for x in p.parts[:-1]):
             continue
         if path == license_path or p.suffix.lower() in EXTENSIONS or p.name in MANIFESTS or p.name.lower() in LICENSE_NAMES:
             if item["type"] != "blob" or item["mode"] != "100644":
