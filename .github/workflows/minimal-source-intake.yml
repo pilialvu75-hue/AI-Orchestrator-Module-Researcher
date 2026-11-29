@@ -11,7 +11,7 @@ concurrency:
 jobs:
   acquire:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,23 +27,38 @@ jobs:
         env:
           PYTHONPATH: src
         run: python3 -m unittest discover -s tests -p test_security_gate.py -v
+      - name: Test diversified intake
+        working-directory: researcher
+        env:
+          PYTHONPATH: src
+        run: python3 -m unittest discover -s tests -p test_minimal_source_intake.py -v
       - name: Acquire source without executing it
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python3 researcher/tools/minimal_source_intake.py library
+        run: |
+          set -o pipefail
+          python3 researcher/tools/minimal_source_intake.py library | tee "$RUNNER_TEMP/minimal-intake.jsonl"
       - name: Publish reference-only source
         env:
           GH_TOKEN: ${{ secrets.RESEARCHER_LIBRARY_TOKEN }}
         working-directory: library
         run: |
           set -euo pipefail
-          if [[ -z "$(git status --porcelain -- incoming/dart-lang-core)" ]]; then
+          if [[ -z "$(git status --porcelain -- incoming/github)" ]]; then
             echo "No new source"
             exit 0
           fi
           git add -- incoming/dart-lang-core
-          git diff --cached --name-only | grep -q '^incoming/dart-lang-core/'
+          git diff --cached --name-only | grep -q '^incoming/github/'
           if git diff --cached --name-only | grep -v '^incoming/dart-lang-core/'; then exit 1; fi
           git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "researcher: acquire reference-only upstream source"
           gh auth setup-git
           git push origin HEAD:main
+      - name: Preserve acquisition evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: minimal-intake-${{ github.run_id }}
+          path: ${{ runner.temp }}/minimal-intake.jsonl
+          if-no-files-found: warn
+          retention-days: 14
