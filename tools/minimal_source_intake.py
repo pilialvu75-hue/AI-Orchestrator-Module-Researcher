@@ -47,6 +47,16 @@ def safe_path(value):
 def identity(value):
     return str(value).lower().removeprefix("https://github.com/").rstrip("/").removesuffix(".git")
 
+def provenance_objects(data):
+    if isinstance(data, dict):
+        yield data
+        for key, value in data.items():
+            if key not in {"files", "content", "payload", "source_git_blobs"}:
+                yield from provenance_objects(value)
+    elif isinstance(data, list):
+        for value in data:
+            yield from provenance_objects(value)
+
 def known_repositories(root):
     known = set()
     for folder in ("incoming", "intake", "sandbox", "packages"):
@@ -59,7 +69,7 @@ def known_repositories(root):
                 continue
             if not isinstance(data, dict):
                 continue
-            for obj in (data, data.get("source"), data.get("origin"), data.get("upstream")):
+            for obj in provenance_objects(data):
                 if isinstance(obj, dict):
                     values = [obj.get(k) for k in ("source", "repository", "source_repository",
                               "upstream_url", "repository_url", "url")]
